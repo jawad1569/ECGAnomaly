@@ -1,6 +1,8 @@
 # ECG Anomaly Detection
 
-[![CI](https://github.com/jawad1569/ECGAnomaly/actions/workflows/ci.yml/badge.svg)](https://github.com/jawad1569/ECGAnomaly/actions/workflows/ci.yml)
+[![Lint](https://github.com/jawad1569/ECGAnomaly/actions/workflows/lint.yml/badge.svg)](https://github.com/jawad1569/ECGAnomaly/actions/workflows/lint.yml)
+[![Test](https://github.com/jawad1569/ECGAnomaly/actions/workflows/test.yml/badge.svg)](https://github.com/jawad1569/ECGAnomaly/actions/workflows/test.yml)
+[![Build](https://github.com/jawad1569/ECGAnomaly/actions/workflows/build.yml/badge.svg)](https://github.com/jawad1569/ECGAnomaly/actions/workflows/build.yml)
 
 **Classify 12-lead ECGs into five diagnostic classes (NORM, MI, STTC, CD, HYP) with an AutoML-tuned, validated ensemble that is tracked in MLflow, served by FastAPI in Docker on AWS EC2, and only replaced when a retrained model is better.**
 
@@ -211,11 +213,11 @@ curl http://localhost:8000/stats
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and on pull requests to `main`:
+Three GitHub Actions workflows run on every push and on pull requests to `main`, each shown separately in the Actions tab:
 
-1. **lint**: `ruff check .` (rules in [`ruff.toml`](ruff.toml))
-2. **test**: `pytest` on Python 3.11 against the committed model (`MODEL_SOURCE=file`)
-3. **build** (after lint and test pass): builds the Docker image and checks that the container becomes `healthy` and answers `/health` and `/stats`. On `main` and on `v*` tags the image is pushed to `ghcr.io/jawad1569/ecganomaly`, tagged with the short commit SHA, plus `latest` (main) or the version tag.
+1. **Lint** ([`lint.yml`](.github/workflows/lint.yml)): `ruff check .` (rules in [`ruff.toml`](ruff.toml))
+2. **Test** ([`test.yml`](.github/workflows/test.yml)): `pytest` on Python 3.11 against the committed model (`MODEL_SOURCE=file`)
+3. **Build** ([`build.yml`](.github/workflows/build.yml)): calls lint and test as reusable workflows, and only if both pass builds the Docker image and checks that the container becomes `healthy` and answers `/health` and `/stats`. On `main` and on `v*` tags the image is pushed to `ghcr.io/jawad1569/ecganomaly`, tagged with the short commit SHA, plus `latest` (main) or the version tag.
 
 ## Deployment
 
@@ -315,7 +317,9 @@ DEPLOYMENT.md, RUNBOOK.md      deployment steps; redeploy and rollback procedure
 models/                        saved model artifacts (ecg_model_<timestamp>_<est>.joblib)
 tests/                         27 pytest tests
 ruff.toml                      lint rules (ruff check .)
-.github/workflows/ci.yml       CI: lint, test, Docker build + push to GHCR
+.github/workflows/lint.yml     CI: ruff lint
+.github/workflows/test.yml     CI: pytest
+.github/workflows/build.yml    CI: lint + test gate, Docker build + push to GHCR
 docs/                          presentations
 ```
 

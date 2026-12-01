@@ -1,6 +1,6 @@
-name: CI
+name: Build
 
-# lint -> test -> build on every push and pull request.
+# Docker build + smoke test on every push and pull request, gated on lint.yml and test.yml.
 # On main and on v* tags the image is also pushed to GHCR, tagged with the commit SHA
 # (used for redeploy/rollback, see RUNBOOK.md), "latest" (main) or the tag name (v*).
 on:
@@ -12,47 +12,16 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PYTHON_VERSION: "3.11"
-
 jobs:
+  # Re-run lint and test here so the image is only built (and pushed) from code that passes both.
   lint:
-    name: Lint (ruff)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - run: pip install ruff==0.17.6
-      - run: ruff check . --output-format=github
+    uses: ./.github/workflows/lint.yml
 
   test:
-    name: Test (pytest)
-    runs-on: ubuntu-latest
-    env:
-      MODEL_SOURCE: file   # use the committed models/*.joblib, no MLflow registry in CI
-      AUTO_TRAIN: "false"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-      - run: pip install -r requirements-dev.txt
-      - run: pytest -v --junitxml=pytest-report.xml
-      - name: Upload test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pytest-report
-          path: pytest-report.xml
+    uses: ./.github/workflows/test.yml
 
   build:
     name: Build Docker image
