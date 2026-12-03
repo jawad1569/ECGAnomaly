@@ -137,7 +137,7 @@ make data      # step 1: validate + build features
 make train     # step 2: AutoML + MLflow + save model
 make test      # pytest, 27 tests (uses the committed model in models/)
 make dev       # API at http://127.0.0.1:8000/docs (run make train first)
-mlflow ui --backend-store-uri sqlite:///mlflow.db   # inspect runs
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # inspect local runs (team runs: see "Shared tracking server")
 ```
 
 Expected folder: `dataset/ptb-xl-a-large-publicly-available-electrocardiography-dataset-1.0.3/`. `AUTOML_TIME_BUDGET=<seconds>` controls the AutoML search time (default 240).
@@ -262,7 +262,36 @@ python scripts/predict_sample.py samples/sample_upload_TEST_PATIENT.csv http://1
 
 ## MLflow experiments
 
-Experiment `ECG_AutoML_Phase1` (`mlflow ui --backend-store-uri sqlite:///mlflow.db`). Every training run creates a parent
+### Shared tracking server
+
+Both team members log to one MLflow server: **http://16.178.96.171:5000** (Docker container `mlflow` on the same
+EC2 instance as the API; runs and the model registry in SQLite, artifacts served by the server, all under
+`/srv/mlflow`). All runs and registry versions from the earlier local `mlflow.db` were migrated to it.
+
+- **Access:** port 5000 is open only to the team's IPs, and every request needs an MLflow login. There is no
+  HTTPS, so do not reuse the password anywhere else. Add or remove an IP with
+  `powershell -ExecutionPolicy Bypass -File deploy\mlflow_allow_ip.ps1 -Profile ecg-project [-Ip 1.2.3.4 -Who name] [-Remove] [-List]`.
+- **Use it:** put your login in `~/.mlflow/credentials` (Windows: `%USERPROFILE%\.mlflow\credentials`), never in the repo:
+
+  ```ini
+  [mlflow]
+  mlflow_tracking_username = <your user>
+  mlflow_tracking_password = <your password>
+  ```
+
+  then point training at the server and run as usual:
+
+  ```bash
+  export MLFLOW_TRACKING_URI=http://16.178.96.171:5000     # PowerShell: $env:MLFLOW_TRACKING_URI="http://16.178.96.171:5000"
+  make train
+  ```
+
+  Without `MLFLOW_TRACKING_URI` everything still goes to a local `mlflow.db`, as before.
+- **Permissions:** members can create experiments and log runs; only the admin can delete runs.
+- **Server admin:** `deploy/mlflow_server.sh` builds the image from `deploy/mlflow/Dockerfile` and (re)starts the
+  container; `bash ~/mlflow_server.sh adduser <name>` creates a login and prints its password once.
+
+Experiment `ECG_AutoML_Phase1` (shared server above, or locally `mlflow ui --backend-store-uri sqlite:///mlflow.db`). Every training run creates a parent
 run (`automl_parent`), **four child runs** for the AutoML trials (`trial_lgbm`, `trial_xgboost`, `trial_extra_tree`,
 `trial_rf`: model choice, best hyper-parameters, time budget, accuracy and macro-F1) and an `ensemble_selection` run
 (candidates, chosen combination, fold-9 validation scores).
