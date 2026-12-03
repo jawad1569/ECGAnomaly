@@ -79,7 +79,10 @@ docker run -d --name "$NAME" --restart "${RESTART:-unless-stopped}" \
     --backend-store-uri sqlite:////mlflow/mlflow.db \
     --serve-artifacts --artifacts-destination /mlflow/artifacts \
     --default-artifact-root mlflow-artifacts:/ \
-    --allowed-hosts "localhost,localhost:5000,127.0.0.1,127.0.0.1:5000${PUBLIC_HOST:+,$PUBLIC_HOST,$PUBLIC_HOST:5000}"
+    --allowed-hosts "localhost,localhost:5000,127.0.0.1,127.0.0.1:5000${PUBLIC_HOST:+,$PUBLIC_HOST,$PUBLIC_HOST:5000}" \
+    --cors-allowed-origins "http://localhost:5000,http://127.0.0.1:5000${PUBLIC_HOST:+,http://$PUBLIC_HOST:5000}"
+# The web UI's own POSTs carry Origin http://<public ip>:5000; without it in
+# --cors-allowed-origins they are refused ("Cross-origin request blocked").
 
 echo "==> Waiting for the server"
 for i in $(seq 1 60); do
